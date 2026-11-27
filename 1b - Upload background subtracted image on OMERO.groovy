@@ -292,6 +292,19 @@ def convertZarrToOmeTiff(raw2ometiffExe, omeZarrPath, outputTiff, nThreads) {
     }   
 }
 
+ def checkAndSwitchGroup(user_client, dataType, dataId){
+    // get the group ID and switch context to that group
+    def img = user_client.getBrowseFacility().findObject(user_client.getCtx(), dataType, dataId, true);
+    def groupId = img.getGroupId();
+
+    if(groupId > 0) {
+        if (user_client.getCurrentGroupId() != groupId){
+        	println "Switching group from "+user_client.getGroup(user_client.getCurrentGroupId()).getName()+" to "+user_client.getGroup(groupId).getName()
+            user_client.switchGroup(groupId);
+        }
+    }
+    return groupId
+}
 
 def importToOmero(host, port, rawEntry, omeTiffPath) {
     // read the current QuPath OMERO session
@@ -305,29 +318,42 @@ def importToOmero(host, port, rawEntry, omeTiffPath) {
     if(gateway.isConnected()) {
        try{
            Logger.info("Connected to "+host)
-           ctx = new SecurityContext(connectedUser.getGroupId())
+            
+           // create context for the current group
+           def currentGroupId = connectedUser.getGroupId()
+           ctx = new SecurityContext(currentGroupId)
            ctx.setExperimenter(connectedUser);
            ctx.setServerInformation(cred.getServer());
-           
-           // get the target dataset id
+                   
+           // get the target dataset id & object
            def datasetId = Long.parseLong(rawEntry.getMetadata().get("dataset-id"))
-           def datasets = gateway.getFacility(BrowseFacility.class).getDatasets(ctx, Collections.singletonList(datasetId))
-           if (datasets.isEmpty()) {
-                Logger.error("Dataset " + id+ " doesn't exist in this context");
+           def datasetObject = gateway.getFacility(BrowseFacility.class).findObject(ctx, "DatasetData", datasetId, true)
+           
+           // if the dataset doesn't exist, stop here
+           if (datasetObject == null) {
+                def msg = "Dataset " + datasetId+ " doesn't exist in this context"
+                Logger.error(msg);
                 throw new NoSuchElementException(msg);
            }
-           def dataset = datasets.get(0)
+           
+           // switch context to the group where the dataset belongs
+           def datasetGroupId = datasetObject.getGroupId();
+           if(currentGroupId != datasetGroupId) {
+               ctx = new SecurityContext(datasetGroupId)
+               ctx.setExperimenter(connectedUser);
+               ctx.setServerInformation(cred.getServer());
+           }
            
            // import background subtracted image on OMERO
-           success = importImages(gateway, ctx, dataset, 1, omeTiffPath)
+           success = importImages(gateway, ctx, datasetObject, 1, omeTiffPath)
            if(success) {
               Logger.info("Successful import of background image on OMERO.") 
            }else {
               Logger.error("Background subtracted image wasn't imported on OMERO ; an issue occurred duing the import.") 
            }
            
-       }finally {
-       	// disconnect from OMERO
+       } finally {
+       	   // disconnect from OMERO
            gateway.disconnect()
            Logger.info("Disconnected from "+host)
            if(ctx != null) {
