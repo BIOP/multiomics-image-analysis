@@ -13,7 +13,7 @@
  * 
  * author: Rémy Dornier - PTBIOP
  * date: 2026.11.16
- * version: 1.3.0
+ * version: 1.3.1
  * 
  * Last tested on QuPath 0.7.x
  * 
@@ -38,6 +38,10 @@
  * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF 
  * ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  * -----------------------------------------------------------------------------
+ * 
+ * History
+ * 
+ * 2026-11-27 : switch OMERO group when necessary to import back the image v1.3.1
  */
 
 
